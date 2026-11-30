@@ -503,3 +503,127 @@
     } else if (k === "b") { bearGo(); hikersFlee(); }
   });
 })();
+
+// Squirrels slowly eat the page. Every so often one hops onto a visible word,
+// nibbles it letter by letter and scampers off. Eaten letters stay gone until reload.
+(function nibblers() {
+  if (!document.getElementById("squirrel") || !document.body.animate) return;
+  const TARGETS = ".hero-inner h1, .hero-inner p, .hero-inner dd, main h2, main h3, main p, main li, .site-foot p";
+  const SKIP = "table, select, button, svg, script, .time, .when, .nibble, .nav, .toc";
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let busy = false;
+
+  function textNodes() {
+    const seen = new Set(), out = [];
+    document.querySelectorAll(TARGETS).forEach((el) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (seen.has(n) || n.parentElement.closest(SKIP) || !/[A-Za-z]{3}/.test(n.nodeValue)) continue;
+        seen.add(n); out.push(n);
+      }
+    });
+    return out;
+  }
+
+  // Pick a word that is fully on screen, clear of the nav bar and the bear's strip.
+  function pickWord() {
+    const nodes = textNodes();
+    for (let tries = 0; tries < 80 && nodes.length; tries++) {
+      const n = nodes[Math.floor(Math.random() * nodes.length)];
+      const words = [...n.nodeValue.matchAll(/[A-Za-z’']{3,}/g)];
+      if (!words.length) continue;
+      const m = words[Math.floor(Math.random() * words.length)];
+      const range = document.createRange();
+      range.setStart(n, m.index); range.setEnd(n, m.index + m[0].length);
+      const r = range.getBoundingClientRect();
+      if (!r.width || r.top < 70 || r.bottom > innerHeight - 120 || r.left < 8 || r.right > innerWidth - 50) continue;
+      return range;
+    }
+    return null;
+  }
+
+  function wrap(range) {
+    const span = document.createElement("span");
+    span.className = "nibble";
+    range.surroundContents(span);
+    const word = span.textContent;
+    span.textContent = "";
+    return [...word].map((ch) => {
+      const c = document.createElement("span");
+      c.className = "nib-char";
+      c.textContent = ch;
+      span.appendChild(c);
+      return c;
+    });
+  }
+
+  function crumbs(ch) {
+    const r = ch.getBoundingClientRect(), color = getComputedStyle(ch).color;
+    for (let k = 0; k < 3; k++) {
+      const c = document.createElement("span");
+      c.className = "crumb";
+      c.setAttribute("aria-hidden", "true");
+      c.style.background = color;
+      c.style.left = `${r.left + scrollX + rand(0, r.width)}px`;
+      c.style.top = `${r.top + scrollY + r.height * rand(0.4, 0.8)}px`;
+      document.body.appendChild(c);
+      c.animate(
+        [{ transform: "translate(0,0) rotate(0)", opacity: 1 },
+         { transform: `translate(${rand(-9, 9)}px, ${rand(14, 28)}px) rotate(${rand(-90, 90)}deg)`, opacity: 0 }],
+        { duration: rand(550, 900), easing: "cubic-bezier(.3,0,.8,.6)" }
+      ).onfinish = () => c.remove();
+    }
+  }
+
+  async function eatAWord() {
+    const range = pickWord();
+    if (!range) return;
+    busy = true;
+    const chars = wrap(range);
+    const fs = parseFloat(getComputedStyle(chars[0]).fontSize);
+    const size = Math.max(26, Math.min(54, fs * 2.1));
+    const sq = document.createElement("div");
+    sq.className = "nibbler";
+    sq.setAttribute("aria-hidden", "true");
+    sq.style.width = `${size}px`;
+    sq.innerHTML = `<svg viewBox="0 0 64 64" focusable="false"><use href="#squirrel" width="64" height="64"/></svg>`;
+    // Put the squirrel's mouth at the right edge of the letter being eaten.
+    const place = (ch) => {
+      const r = ch.getBoundingClientRect();
+      sq.style.left = `${r.right + scrollX - size * 0.12}px`;
+      sq.style.top = `${r.top + scrollY + r.height / 2 - size * 0.47}px`;
+    };
+    place(chars[chars.length - 1]);
+    document.body.appendChild(sq);
+    await sq.animate(
+      [{ transform: "translate(36px,-30px)", opacity: 0 }, { transform: "translate(14px,-18px)", opacity: 1, offset: 0.5 }, { transform: "translate(0,0)", opacity: 1 }],
+      { duration: 520, easing: "ease-out" }
+    ).finished;
+
+    sq.classList.add("munching");
+    const keep = chars.length > 3 && Math.random() < 0.4 ? 1 : 0; // sometimes leaves the first letter
+    for (let i = chars.length - 1; i >= keep; i--) {
+      place(chars[i]);
+      await wait(140);
+      chars[i].classList.add("bitten");
+      await wait(rand(180, 300));
+      crumbs(chars[i]);
+      chars[i].classList.add("eaten");
+      await wait(rand(60, 160));
+    }
+    sq.classList.remove("munching");
+    await sq.animate(
+      [{ transform: "translate(0,0)", opacity: 1 }, { transform: "translate(18px,-18px)", opacity: 1, offset: 0.4 }, { transform: "translate(64px,0)", opacity: 0 }],
+      { duration: 620, easing: "ease-in", fill: "forwards" }
+    ).finished;
+    sq.remove();
+    busy = false;
+  }
+
+  function loop() {
+    if (!document.hidden && !busy) eatAWord().catch(() => { busy = false; });
+    setTimeout(loop, rand(8000, 14000));
+  }
+  setTimeout(loop, 15000);
+})();
