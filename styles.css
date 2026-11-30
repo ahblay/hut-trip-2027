@@ -43,36 +43,43 @@ p { margin: 0; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* ---------- Hero ---------- */
+/* ---------- Hero: illustrated landscape ---------- */
 .hero {
   position: relative;
   overflow: hidden;
-  background: var(--slate);
-  color: var(--snow);
-  padding: clamp(3rem, 9vw, 7rem) clamp(1.25rem, 5vw, 4rem) clamp(2.5rem, 6vw, 4.5rem);
+  min-height: min(100svh, 940px);
+  background: #9fd3ee;
+  color: var(--slate);
+  padding: clamp(2rem, 6vw, 5rem) clamp(1.25rem, 5vw, 4rem) clamp(14rem, 32vw, 22rem);
 }
-.topo { position: absolute; inset: 0; width: 100%; height: 100%; }
-.topo path { fill: none; stroke: var(--glacier); stroke-width: 1; opacity: .35; }
-.topo path.index { stroke-width: 1.8; opacity: .55; }
-.topo .hut-mark { fill: var(--alpenglow); }
-.topo .hut-ring { fill: none; stroke: var(--alpenglow); stroke-width: 1.5; }
+.scene { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; }
+.sun { position: absolute; top: clamp(-3rem, -3vw, -1rem); right: clamp(-3rem, -3vw, -1rem); width: clamp(150px, 20vw, 290px); }
 
-.hero-inner { position: relative; max-width: 72rem; margin: 0 auto; }
-.kicker { font-size: var(--step-1); color: var(--alpenglow); font-weight: 500; margin-bottom: 1rem; }
-.hero h1 { font-size: var(--step-4); font-weight: 800; letter-spacing: -.02em; max-width: 12ch; }
-.lede { margin-top: 1.5rem; max-width: 46ch; font-size: var(--step-1); line-height: 1.5; color: #d5dfdf; }
+.hero-inner {
+  position: relative;
+  max-width: 40rem;
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+  background: rgba(255, 255, 255, .94);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(31, 43, 46, .18);
+}
+.kicker { font-size: var(--step-1); color: #a6453a; font-weight: 600; margin-bottom: .75rem; }
+.hero h1 { font-size: clamp(2.6rem, 6vw, 4.6rem); font-weight: 800; letter-spacing: -.02em; max-width: 12ch; }
+.lede { margin-top: 1.25rem; max-width: 46ch; font-size: var(--step-1); line-height: 1.5; color: var(--slate-soft); }
 
 .meeting {
-  margin: 2.5rem 0 0;
+  margin: 1.75rem 0 0;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  gap: 0;
-  max-width: 60rem;
-  border-top: 1px solid rgba(238, 242, 241, .3);
+  border-top: 1px solid var(--rule);
 }
-.meeting div { padding: 1rem 1.25rem 0 0; }
-.meeting dt { font-size: .9rem; color: var(--glacier); font-weight: 600; }
+.meeting div { padding: .9rem 1.25rem 0 0; }
+.meeting dt { font-size: .9rem; color: #3e7487; font-weight: 650; }
 .meeting dd { margin: .2rem 0 0; font-weight: 500; }
+
+@media (max-width: 1000px) {
+  .hero { padding-top: clamp(7rem, 16vw, 9rem); }
+}
 
 /* ---------- Section nav ---------- */
 .toc {
@@ -177,8 +184,9 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 4rem); }
 
 /* Print: a handout for the meeting */
 @media print {
-  .toc, .topo, .score-actions button { display: none; }
-  .hero { background: none; color: var(--slate); padding: 0 0 1rem; }
+  .toc, .scene, .sun, .score-actions button { display: none; }
+  .hero { background: none; min-height: 0; padding: 0 0 1rem; }
+  .hero-inner { box-shadow: none; padding: 0; max-width: none; }
   .lede { color: var(--slate); }
   .band { padding: 1.5rem 0; break-inside: avoid-page; }
   .table-wrap { border: 0; }
