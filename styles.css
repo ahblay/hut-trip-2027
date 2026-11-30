@@ -318,6 +318,11 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 4rem); }
 @media (prefers-reduced-motion: reduce) { .nibbler.munching svg { animation: none; } .nibbler { transition: none; } }
 @media print { .nibbler, .crumb { display: none !important; } }
 
+/* ---------- Mushrooms taking over ---------- */
+.shroom { position: absolute; z-index: 15; pointer-events: none; transform-origin: 50% 100%; }
+.shroom svg { display: block; width: 100%; height: 100%; overflow: visible; }
+@media print { .shroom { display: none !important; } }
+
 /* Print: a handout for the meeting */
 @media print {
   .toc, .scene, .sun, .score-actions button, .sound-toggle { display: none; }

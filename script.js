@@ -627,3 +627,72 @@
   }
   setTimeout(loop, 15000);
 })();
+
+// Mushrooms slowly take over the page. Colonies spread outward from the perched
+// mushrooms, with the occasional spore starting a new colony. Spread speeds up as
+// the population grows, capped so the page stays responsive. Resets on reload.
+(function mushroomTakeover() {
+  if (!document.getElementById("mushroom") || !document.body.animate) return;
+  const MAX = 700;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const colony = []; // ground points (document coordinates) mushrooms can spread from
+  let count = 0;
+
+  function seed() {
+    document.querySelectorAll('.perch use[href="#mushroom"], .perch use[href="#shrooms"]').forEach((u) => {
+      const r = u.closest("svg").getBoundingClientRect();
+      if (r.width) colony.push({ x: r.left + scrollX + r.width / 2, y: r.bottom + scrollY });
+    });
+  }
+
+  function sprout(x, y) {
+    const big = Math.random() < 0.15;
+    const h = big ? rand(34, 50) : rand(13, 30);
+    const cluster = Math.random() < 0.4;
+    const w = cluster ? h * 1.5 : h;
+    const left = clamp(x - w / 2, 2, document.documentElement.clientWidth - w - 4);
+    const top = clamp(y - h, 2, document.documentElement.scrollHeight - h - 4);
+    const tilt = rand(-14, 14), flip = Math.random() < 0.5 ? -1 : 1;
+    const el = document.createElement("div");
+    el.className = "shroom";
+    el.setAttribute("aria-hidden", "true");
+    el.style.cssText = `left:${left}px;top:${top}px;width:${w}px;height:${h}px;transform:rotate(${tilt}deg) scale(${flip},1)`;
+    el.innerHTML = cluster
+      ? `<svg viewBox="0 0 72 48" focusable="false"><use href="#shrooms" width="72" height="48"/></svg>`
+      : `<svg viewBox="0 0 48 48" focusable="false"><use href="#mushroom" width="48" height="48"/></svg>`;
+    document.body.appendChild(el);
+    el.animate(
+      [{ transform: `rotate(${tilt}deg) scale(${flip * 0.05},0.05)` }, { transform: `rotate(${tilt}deg) scale(${flip * 0.9},1.08)`, offset: 0.8 }, { transform: `rotate(${tilt}deg) scale(${flip},1)` }],
+      { duration: rand(2500, 6500), easing: "cubic-bezier(.2,.7,.3,1)" }
+    );
+    colony.push({ x: left + w / 2, y: top + h });
+    count++;
+  }
+
+  function visibleParents() {
+    const top = scrollY + 60, bottom = scrollY + innerHeight;
+    return colony.filter((p) => p.y > top && p.y < bottom);
+  }
+
+  function tick() {
+    if (!document.hidden && count < MAX) {
+      const n = Math.min(MAX - count, 1 + Math.floor(count / 30));
+      const onScreen = visibleParents();
+      for (let i = 0; i < n; i++) {
+        if (!colony.length || Math.random() < 0.08) {
+          // A spore lands somewhere in view and starts a new colony.
+          sprout(rand(20, innerWidth - 20), scrollY + rand(90, innerHeight - 40));
+          continue;
+        }
+        const pool = onScreen.length && Math.random() < 0.6 ? onScreen : colony;
+        const p = pool[Math.floor(Math.random() * pool.length)];
+        const a = rand(0, Math.PI * 2), d = rand(14, 60);
+        sprout(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * 0.6);
+      }
+    }
+    setTimeout(tick, rand(3500, 6000));
+  }
+
+  setTimeout(() => { seed(); tick(); }, 25000);
+})();
