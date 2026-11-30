@@ -512,7 +512,7 @@
   const TARGETS = ".hero-inner h1, .hero-inner p, .hero-inner dd, main h2, main h3, main p, main li, .site-foot p";
   const SKIP = "table, select, button, svg, script, .time, .when, .nibble, .toc";
   const WORD = /[A-Za-z’']{3,}/g;
-  const MAX_SQUIRRELS = 4;
+  const MAX_SQUIRRELS = 8;
   const rand = (a, b) => a + Math.random() * (b - a);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const whileHidden = async () => { while (document.hidden) await wait(1000); };
@@ -673,17 +673,45 @@
     ).finished;
   }
 
-  async function life() {
+  // A perched squirrel climbs down from its edge and becomes a nibbler.
+  async function leavePerch(sq, perch) {
+    const r = perch.getBoundingClientRect();
+    sq.el.style.width = `${r.width}px`;
+    setSpot(sq, { x: r.left + scrollX, y: r.top + scrollY });
+    if (perch.classList.contains("flip")) sq.el.classList.add("face-right");
+    document.body.appendChild(sq.el);
+    perch.style.visibility = "hidden";
+    await sq.el.animate(
+      [{ transform: "translate(0,0)" }, { transform: "translate(0,-10px)", offset: 0.5 }, { transform: "translate(0,0)" }],
+      { duration: 300, easing: "ease-out" }
+    ).finished;
+    sq.el.classList.remove("face-right");
+  }
+
+  async function life(perch) {
     const el = document.createElement("div");
     el.className = "nibbler";
     el.setAttribute("aria-hidden", "true");
     el.innerHTML = `<svg viewBox="0 0 64 64" focusable="false"><use href="#squirrel" width="64" height="64"/></svg>`;
     const sq = { el, x: 0, y: 0 };
+    let word;
 
-    let range = null;
-    while (!range) { await whileHidden(); range = pickVisibleWord(); if (!range) await wait(2000); }
-    let word = wrap(range);
-    await arrive(sq, word.chars[word.chars.length - 1]);
+    if (perch) {
+      await leavePerch(sq, perch);
+      let range = null;
+      while (!range) {
+        await whileHidden();
+        range = pickWordNear(sq.x, sq.y, 500) || pickVisibleWord();
+        if (!range) await idle(sq, 2000);
+      }
+      word = wrap(range);
+      await hopTo(sq, word.chars[word.chars.length - 1]);
+    } else {
+      let range = null;
+      while (!range) { await whileHidden(); range = pickVisibleWord(); if (!range) await wait(2000); }
+      word = wrap(range);
+      await arrive(sq, word.chars[word.chars.length - 1]);
+    }
 
     for (;;) {
       await whileHidden();
@@ -700,11 +728,25 @@
     }
   }
 
+  // Perched squirrels that are on screen get first go; otherwise a newcomer hops in.
+  function perchedOnScreen() {
+    return [...document.querySelectorAll('.perch use[href="#squirrel"]')]
+      .map((u) => u.closest("svg"))
+      .filter((svg) => {
+        if (svg.style.visibility === "hidden") return false;
+        const r = svg.getBoundingClientRect();
+        return r.width && r.top >= 0 && r.bottom < innerHeight - 20 && r.left > 0 && r.right < innerWidth;
+      });
+  }
   let population = 0;
   function recruit() {
     if (population >= MAX_SQUIRRELS) return;
-    population++;
-    life().catch(() => {});
+    if (!document.hidden) {
+      const perched = perchedOnScreen();
+      const perch = perched.length ? perched[Math.floor(Math.random() * perched.length)] : null;
+      population++;
+      life(perch).catch(() => {});
+    }
     setTimeout(recruit, rand(40000, 60000));
   }
   setTimeout(recruit, 5000);
