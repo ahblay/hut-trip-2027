@@ -64,7 +64,7 @@ p { margin: 0; }
   box-shadow: 0 10px 30px rgba(31, 43, 46, .18);
 }
 .kicker { font-size: var(--step-1); color: #a6453a; font-weight: 600; margin-bottom: .75rem; }
-.hero h1 { font-size: clamp(2.6rem, 6vw, 4.6rem); font-weight: 800; letter-spacing: -.02em; max-width: 12ch; }
+.hero h1 { font-size: clamp(2.2rem, 4.6vw, 3.6rem); font-weight: 800; letter-spacing: -.02em; max-width: 20ch; }
 .lede { margin-top: 1.25rem; max-width: 46ch; font-size: var(--step-1); line-height: 1.5; color: var(--slate-soft); }
 
 .meeting {

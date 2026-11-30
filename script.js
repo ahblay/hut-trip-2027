@@ -49,10 +49,10 @@
     if (best) {
       if (!best.tie) best.tr.classList.add("top");
       leader.textContent = best.tie
-        ? `Tied at the top with ${best.sum} points. Talk it through.`
-        : `Leading: ${best.hut} with ${best.sum} points.`;
+        ? `Tie detected at ${best.sum} points. Recommend we take this offline and circle back.`
+        : `Current front-runner: ${best.hut} (${best.sum} points). Recommend we socialize this with stakeholders.`;
     } else {
-      leader.textContent = "No scores yet.";
+      leader.textContent = "No KPI data captured to date.";
     }
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch {}
   }
