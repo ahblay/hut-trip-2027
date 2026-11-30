@@ -182,6 +182,30 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 4rem); }
 .site-foot { background: var(--slate); color: #c9d4d4; padding: 2.5rem clamp(1.25rem, 5vw, 4rem); font-size: .95rem; }
 .site-foot p { max-width: 72rem; margin: 0 auto; }
 
+/* ---------- Squirrels and mushrooms ---------- */
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.band, .hut, .profile, .site-foot, .score-wrap { position: relative; }
+.critter { position: absolute; width: 52px; height: 52px; overflow: visible; }
+.critter.wide { width: 72px; height: 48px; }
+.critter.flip { scale: -1 1; }
+.band > .critter.corner { top: .4rem; right: 0; }
+.hut-pal { right: 0; bottom: -6px; width: 40px; height: 40px; }
+.hut-pal.wide { width: 60px; height: 40px; }
+.peek { top: -46px; right: 1.5rem; }
+.profile .critter.summit-sq { top: -40px; right: -22px; width: 48px; height: 48px; }
+.foot-l { top: -44px; left: clamp(1rem, 6vw, 5rem); }
+.foot-r { top: -50px; right: clamp(1rem, 8vw, 7rem); }
+.score-wrap { margin-top: 1.25rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .critter:hover { animation: hop .45s ease-out; }
+  @keyframes hop { 40% { translate: 0 -8px; } 100% { translate: 0 0; } }
+}
+@media (max-width: 600px) {
+  .band > .critter.corner { top: 0; width: 40px; height: 40px; }
+  .band > .critter.corner.wide { width: 54px; height: 36px; }
+}
+@media print { .critter { display: none; } }
+
 /* Print: a handout for the meeting */
 @media print {
   .toc, .scene, .sun, .score-actions button { display: none; }
