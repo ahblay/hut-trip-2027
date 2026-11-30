@@ -171,3 +171,25 @@
   render();
   if (wantOn) start(); // succeeds only where the browser permits autoplay
 })();
+
+// Easter egg: press "b" to send a bear strolling across the bottom of the page.
+(function bearWalk() {
+  const bear = document.getElementById("bear");
+  if (!bear || !bear.animate) return;
+  let walking = false;
+  addEventListener("keydown", (e) => {
+    if (e.key !== "b" && e.key !== "B") return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || walking) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    walking = true;
+    bear.hidden = false;
+    const w = bear.getBoundingClientRect().width;
+    const distance = innerWidth + w * 2;
+    const walk = bear.animate(
+      [{ transform: `translateX(${-w}px)` }, { transform: `translateX(${innerWidth + w}px)` }],
+      { duration: (distance / 110) * 1000, easing: "linear" }
+    );
+    walk.onfinish = walk.oncancel = () => { bear.hidden = true; walking = false; };
+  });
+})();

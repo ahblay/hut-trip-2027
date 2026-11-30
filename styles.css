@@ -220,6 +220,21 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 4rem); }
 .sound-toggle[aria-pressed="true"] .mute { display: none; }
 @media (max-width: 600px) { .sound-toggle { font-size: .8rem; } }
 
+/* ---------- Bear easter egg (press "b") ---------- */
+.bear { position: fixed; left: 0; bottom: calc(4px + env(safe-area-inset-bottom, 0px)); z-index: 19; width: clamp(130px, 16vw, 210px); pointer-events: none; will-change: transform; }
+.bear svg { display: block; width: 100%; height: auto; overflow: visible; }
+.bear-shadow { fill: #000; opacity: .18; }
+.bear .leg.far path:first-child { fill: #4e321d; }
+.bear .leg.near path:first-child { fill: #5e3c22; }
+.bear .leg { transform-box: fill-box; transform-origin: 50% 0; }
+.bear .leg-a { animation: leg-swing .9s ease-in-out infinite alternate; }
+.bear .leg-b { animation: leg-swing .9s ease-in-out infinite alternate-reverse; }
+.bear .bear-body { animation: bear-bob .45s ease-in-out infinite alternate; }
+@keyframes leg-swing { from { rotate: -16deg; } to { rotate: 16deg; } }
+@keyframes bear-bob { from { translate: 0 0; } to { translate: 0 -2.5px; } }
+@media (prefers-reduced-motion: reduce) { .bear .leg, .bear .bear-body { animation: none; } }
+@media print { .bear { display: none !important; } }
+
 /* Print: a handout for the meeting */
 @media print {
   .toc, .scene, .sun, .score-actions button, .sound-toggle { display: none; }
