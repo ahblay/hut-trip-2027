@@ -352,6 +352,24 @@
       { duration: 2400, easing: "ease-out" }
     ).onfinish = () => burst.remove();
 
+    // A small puddle that stays until the page is reloaded.
+    const puddle = document.createElement("div");
+    puddle.className = "puddle";
+    puddle.setAttribute("aria-hidden", "true");
+    puddle.innerHTML = `<svg viewBox="-8 0 120 32" focusable="false">
+      <path d="M8 18 C4 10 22 6 34 9 C44 3 62 5 70 10 C84 7 98 12 92 19 C96 26 76 28 62 25 C50 30 30 29 22 25 C10 27 2 23 8 18 Z" fill="#a3161a"/>
+      <path d="M22 20 C24 15 40 13 52 15 C64 13 78 15 80 19 C70 23 40 24 22 20 Z" fill="#7e0f12" opacity=".55"/>
+      <ellipse cx="42" cy="12.5" rx="11" ry="2.4" fill="#fff" opacity=".35"/>
+      <circle cx="104" cy="21" r="3" fill="#a3161a"/><circle cx="-3" cy="15" r="2.2" fill="#a3161a"/></svg>`;
+    const pw = bw * 0.5;
+    puddle.style.width = `${pw}px`;
+    puddle.style.left = `${mouthX - pw * 0.6}px`;
+    document.body.appendChild(puddle);
+    puddle.animate(
+      [{ transform: "scale(.1, .2)", opacity: 0 }, { transform: "scale(1, 1)", opacity: 1 }],
+      { duration: 1100, delay: 250, easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" }
+    );
+
     const hat = document.createElement("div");
     hat.className = "flying-hat";
     hat.setAttribute("aria-hidden", "true");

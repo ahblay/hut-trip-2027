@@ -274,6 +274,10 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 4rem); }
 .flying-hat svg { display: block; width: 100%; height: auto; }
 @media print { .chomp-burst, .flying-hat, .straggler { display: none !important; } }
 
+.puddle { position: fixed; z-index: 17; bottom: calc(1px + env(safe-area-inset-bottom, 0px)); pointer-events: none; transform-origin: 50% 70%; }
+.puddle svg { display: block; width: 100%; height: auto; overflow: visible; }
+@media print { .puddle { display: none !important; } }
+
 /* Print: a handout for the meeting */
 @media print {
   .toc, .scene, .sun, .score-actions button, .sound-toggle { display: none; }
