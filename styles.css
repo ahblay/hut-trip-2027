@@ -279,6 +279,29 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 4rem); }
 .puddle svg { display: block; width: 100%; height: auto; overflow: visible; }
 @media print { .puddle { display: none !important; } }
 
+/* ---------- The partner comes back and weeps ---------- */
+.hikers.mourner { width: calc(clamp(150px, 19vw, 250px) * 66 / 196); z-index: 18; }
+.mourner:not(.running) .h-limb { animation-duration: 1s; }
+.mourner:not(.running) .h-body { animation-duration: .5s; }
+.mourner.looking .h-limb, .mourner.looking .h-body { animation-play-state: paused; }
+.mourner.look-back .hikers-inner { scale: -1 1; }
+.mourner .m-q { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; }
+.mourner.searching .m-q { opacity: 1; animation: alert-pop .3s ease-out, m-wonder 1.6s ease-in-out .3s infinite; }
+.mourner .m-sit, .mourner.sitting .m-stand { display: none; }
+.mourner.sitting .m-sit { display: inline; }
+.mourner.sitting .hikers-inner { animation: m-sit-down .35s ease-out; }
+.mourner .m-tear { opacity: 0; }
+.mourner.weeping .m-sob { animation: m-sob .45s ease-in-out infinite alternate; }
+.mourner.weeping .m-tear { animation: m-tear 1.3s ease-in infinite; }
+.mourner.weeping .m-tear:nth-of-type(2) { animation-delay: .45s; }
+.mourner.weeping .m-tear:nth-of-type(3) { animation-delay: .9s; }
+@keyframes m-wonder { 0%, 100% { rotate: -10deg; } 50% { rotate: 10deg; } }
+@keyframes m-sit-down { from { translate: 0 -8px; } to { translate: 0 0; } }
+@keyframes m-sob { from { translate: 0 0; } to { translate: 0 1.8px; } }
+@keyframes m-tear { 0% { translate: 0 0; opacity: 0; } 12% { opacity: 1; } 85% { opacity: .9; } 100% { translate: -2px 40px; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mourner .m-q, .mourner .m-sob, .mourner .m-tear, .mourner .hikers-inner { animation: none !important; } .mourner.weeping .m-tear { opacity: 1; } }
+@media print { .mourner { display: none !important; } }
+
 /* ---------- Crows on the puddles ---------- */
 .crow { position: fixed; left: 0; bottom: calc(3px + env(safe-area-inset-bottom, 0px)); z-index: 17; width: 32px; pointer-events: none; }
 .crow svg { display: block; width: 100%; height: auto; overflow: visible; }

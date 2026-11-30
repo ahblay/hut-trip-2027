@@ -196,7 +196,7 @@
       <line x1="29" y1="74" x2="17" y2="134" stroke="#4a4f55" stroke-width="2" stroke-linecap="round"/>
       <circle cx="29" cy="77" r="3.6" fill="#e8b98f"/></g>`;
   const hatPath = (fill) => `<path d="M19 23 Q20 10 29 10 Q37.5 10 37.5 23 Z" fill="${fill}"/><ellipse cx="28" cy="23" rx="14" ry="3.4" fill="${fill}"/>`;
-  const hikerMarkup = (h, i) => `
+  const hikerMarkup = (h, i, extra = "") => `
     <g data-i="${i}" transform="translate(${h.x},${(134 * (1 - h.s)).toFixed(1)}) scale(${h.s})">
      <g class="h-hiker">
       ${leg("h-l2", h.pantsBack, h.d)}
@@ -209,7 +209,7 @@
         <circle cx="18.6" cy="32" r="2.4" fill="#e8b98f"/>
         <circle cx="23" cy="28.5" r="1.5" fill="#2a1a10"/>
         ${hatPath(h.hat)}
-        <text class="h-alert" x="28" y="4" text-anchor="middle" font-size="17" font-weight="800" fill="#d8402f" font-family="Archivo, sans-serif">!</text>
+        <text class="h-alert" x="28" y="4" text-anchor="middle" font-size="17" font-weight="800" fill="#d8402f" font-family="Archivo, sans-serif">!</text>${extra}
       </g>
       ${leg("h-l1", h.pants, h.d)}
       ${arm("h-a1", h.sleeve, h.d)}
@@ -234,6 +234,7 @@
     bear.classList.remove("charging", "chomping");
     bearState = "off"; bearAnim = null;
     setTimeout(() => { if (bearState === "off") crowsReturn(); }, 600);
+    scheduleMourners();
   }
   function bearWalkFrom(x0, speed) {
     const end = innerWidth + bear.getBoundingClientRect().width;
@@ -247,6 +248,7 @@
     if (bearState !== "off") return;
     bearState = "walking";
     crowsScatter();
+    mournersFlee();
     bear.hidden = false;
     bearWalkFrom(-bear.getBoundingClientRect().width, 110);
   }
@@ -260,6 +262,7 @@
     hikers.classList.remove("startled", "running");
     stragglerInGroup.style.visibility = "";
     hikerState = "off"; hikerAnim = null; straggleQueued = false;
+    scheduleMourners();
   }
   function hikersGo() {
     if (hikerState !== "off" || straggling) return;
@@ -396,7 +399,9 @@
     puddle.style.width = `${pw}px`;
     puddle.style.left = `${mouthX - pw * 0.6}px`;
     document.body.appendChild(puddle);
-    puddles.push({ cx: mouthX - pw * 0.6 + pw / 2, w: pw, crows: [] });
+    const spot = { cx: mouthX - pw * 0.6 + pw / 2, w: pw, crows: [], mourner: null };
+    puddles.push(spot);
+    awaitingMourner.push(spot);
     puddle.animate(
       [{ transform: "scale(.1, .2)", opacity: 0 }, { transform: "scale(1, 1)", opacity: 1 }],
       { duration: 1100, delay: 250, easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" }
@@ -473,23 +478,126 @@
       p.crows.push(crow);
     }
   }
-  function crowsReturn() { puddles.forEach((p) => { if (!p.crows.length) landCrows(p); }); }
-  function crowsScatter() {
-    puddles.forEach((p) => {
-      p.crows.forEach(({ el, faceRight, anim }) => {
-        const m = new DOMMatrix(getComputedStyle(el).transform);
-        stop(anim);
-        el.style.transform = `translate(${m.m41}px, ${m.m42}px)`;
-        el.classList.remove("landed"); el.classList.add("flying");
-        const dx = (faceRight ? 1 : -1) * (innerWidth * 0.5 + rand(0, 200));
-        el.animate(
-          [{ transform: `translate(${m.m41}px, ${m.m42}px)` },
-           { transform: `translate(${m.m41 + dx * 0.25}px, ${m.m42 - 60}px)`, offset: 0.3 },
-           { transform: `translate(${m.m41 + dx}px, ${-innerHeight}px)` }],
-          { duration: rand(1300, 1900), delay: rand(0, 250), easing: "ease-in", fill: "both" }
-        ).onfinish = () => el.remove();
-      });
-      p.crows = [];
+  function crowsReturn() { puddles.forEach((p) => { if (!p.crows.length && !p.mourner) landCrows(p); }); }
+  function crowsScatter() { puddles.forEach(scatterCrows); }
+  function scatterCrows(p) {
+    p.crows.forEach(({ el, faceRight, anim }) => {
+      const m = new DOMMatrix(getComputedStyle(el).transform);
+      stop(anim);
+      el.style.transform = `translate(${m.m41}px, ${m.m42}px)`;
+      el.classList.remove("landed"); el.classList.add("flying");
+      const dx = (faceRight ? 1 : -1) * (innerWidth * 0.5 + rand(0, 200));
+      el.animate(
+        [{ transform: `translate(${m.m41}px, ${m.m42}px)` },
+         { transform: `translate(${m.m41 + dx * 0.25}px, ${m.m42 - 60}px)`, offset: 0.3 },
+         { transform: `translate(${m.m41 + dx}px, ${-innerHeight}px)` }],
+        { duration: rand(1300, 1900), delay: rand(0, 250), easing: "ease-in", fill: "both" }
+      ).onfinish = () => el.remove();
+    });
+    p.crows = [];
+  }
+
+  // ----- About 10 s after the bear and the hikers have gone, the victim's partner comes back -----
+  const PARTNER = 1;
+  const awaitingMourner = [], mourners = [];
+  let mournTimer = null;
+  function scheduleMourners() {
+    clearTimeout(mournTimer);
+    if (!awaitingMourner.length || bearState !== "off" || hikerState !== "off") return;
+    mournTimer = setTimeout(() => {
+      if (bearState !== "off" || hikerState !== "off") return; // rescheduled once they leave again
+      awaitingMourner.splice(0).forEach((p, i) => setTimeout(() => mournerGo(p), i * 5000));
+    }, 10000);
+  }
+
+  // Standing (concerned) and sitting (weeping) poses, both facing left. Ground line is y = 134.
+  const mournerMarkup = (h) => {
+    const s = h.s, dy = (134 * (1 - s)).toFixed(1);
+    const worry = `
+        <path d="M20.4 24.4 L25.6 25.8" stroke="#2a1a10" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M20.6 37 q2.6 -2.2 5.2 0" stroke="#7a4a30" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+        <text class="m-q" x="30" y="4" text-anchor="middle" font-size="17" font-weight="800" fill="#2f4f6f" font-family="Archivo, sans-serif">?</text>`;
+    const limb = (d, fill, w) => `<path d="${d}" fill="none" stroke="${fill}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const boot = `<path d="M20 124 h16 v8 h-17 q-3 0 -3 -3 q0 -5 4 -5 z" fill="#3a2a1e" transform="translate(-30,0)"/>`;
+    return `
+    <g class="m-stand">${hikerMarkup({ ...h, x: 0 }, PARTNER, worry)}</g>
+    <g class="m-sit" transform="translate(14,${dy}) scale(${s})">
+      ${limb("M35 127 L11 103 L7 128", h.pantsBack, 10)}<g transform="translate(3,0)">${boot}</g>
+      <g transform="rotate(-20 30 126)"><g class="m-sob">
+        <rect x="36" y="82" width="15" height="36" rx="4" fill="${h.pack}"/>
+        <rect x="37" y="77" width="13" height="7" rx="3.5" fill="#d9cdb4"/>
+        ${limb("M33 90 L23 96 L21 81", h.sleeve, 8)}
+        <rect x="20" y="86" width="20" height="42" rx="6" fill="${h.jacket}"/>
+        <circle cx="28" cy="74" r="10" fill="#e8b98f"/>
+        <circle cx="18.6" cy="76" r="2.4" fill="#e8b98f"/>
+        <path d="M21.6 72.6 q1.6 1.4 3.2 0" stroke="#2a1a10" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+        <g transform="translate(0,44)">${hatPath(h.hat)}</g>
+      </g></g>
+      ${limb("M32 128 L8 104 L3 128", h.pants, 10)}${boot}
+      <g transform="rotate(-20 30 126)"><g class="m-sob">
+        ${limb("M30 90 L19 98 L18.5 80", h.sleeve, 8)}
+        <circle cx="18.5" cy="79" r="3.8" fill="#e8b98f"/>
+      </g></g>
+      <circle class="m-tear" cx="5" cy="88" r="1.9" fill="#5fa8dc"/>
+      <circle class="m-tear" cx="8" cy="90" r="1.6" fill="#5fa8dc"/>
+      <circle class="m-tear" cx="3" cy="89" r="1.7" fill="#5fa8dc"/>
+    </g>`;
+  };
+
+  function mournerGo(p) {
+    if (bearState !== "off") { awaitingMourner.push(p); return; }
+    const el = document.createElement("div");
+    el.className = "hikers mourner searching";
+    el.setAttribute("aria-hidden", "true");
+    el.innerHTML = `<div class="hikers-inner"><svg viewBox="0 0 66 140" focusable="false">${mournerMarkup(crew[PARTNER])}</svg></div>`;
+    el.style.transform = `translateX(${innerWidth}px)`;
+    document.body.appendChild(el);
+    const m = { el, p, anim: null, timer: null };
+    p.mourner = m;
+    mourners.push(m);
+
+    const tx = Math.max(0, p.cx + p.w * 0.4); // sitting toes at the puddle's edge
+    const walk = (x0, x1) => new Promise((done) => {
+      m.anim = el.animate([{ transform: `translateX(${x0}px)` }, { transform: `translateX(${x1}px)` }],
+        { duration: Math.max(300, (Math.abs(x1 - x0) / 55) * 1000), easing: "linear", fill: "forwards" });
+      m.anim.onfinish = () => { el.style.transform = `translateX(${x1}px)`; stop(m.anim); m.anim = null; done(); };
+    });
+    const pause = (ms) => new Promise((done) => { m.timer = setTimeout(done, ms); });
+
+    (async () => {
+      const mid = tx + (innerWidth - tx) * 0.45;
+      await walk(innerWidth, mid);
+      el.classList.add("looking"); // stop and look around
+      await pause(800);
+      el.classList.add("look-back");
+      await pause(1100);
+      el.classList.remove("look-back");
+      await pause(700);
+      el.classList.remove("looking");
+      scatterCrows(p);
+      await walk(mid, tx);
+      el.classList.replace("searching", "startled"); // finds the puddle
+      await pause(1500);
+      el.classList.remove("startled");
+      el.classList.add("sitting");
+      await pause(600);
+      el.classList.add("weeping");
+    })();
+  }
+
+  // If the bear comes back, the mourners get up and run.
+  function mournersFlee() {
+    mourners.splice(0).forEach((m) => {
+      clearTimeout(m.timer);
+      const x = xOf(m.el);
+      stop(m.anim);
+      m.el.style.transform = `translateX(${x}px)`;
+      m.el.className = "hikers mourner running";
+      m.p.mourner = null;
+      const end = innerWidth + 20;
+      m.el.animate([{ transform: `translateX(${x}px)` }, { transform: `translateX(${end}px)` }],
+        { duration: Math.max(900, ((end - x) / 320) * 1000), easing: "ease-in", fill: "forwards" }
+      ).onfinish = () => m.el.remove();
     });
   }
 
