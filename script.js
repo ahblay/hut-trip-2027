@@ -332,8 +332,37 @@
     requestAnimationFrame(step);
   }
 
+  // ----- The sun finds this hilarious -----
+  const sun = document.getElementById("sun");
+  let laughTimer = null;
+  function sunLaugh() {
+    if (!sun) return;
+    sun.classList.add("laughing");
+    clearTimeout(laughTimer);
+    laughTimer = setTimeout(() => sun.classList.remove("laughing"), 3000);
+    const r = sun.getBoundingClientRect();
+    if (r.bottom < 0) return; // scrolled out of view
+    ["HA!", "HA HA!", "HA!", "HA HA HA!"].forEach((word, i) => {
+      const ha = document.createElement("span");
+      ha.className = "sun-ha";
+      ha.setAttribute("aria-hidden", "true");
+      ha.textContent = word;
+      ha.style.fontSize = `${rand(18, 30).toFixed(0)}px`;
+      ha.style.left = `${r.left + r.width * rand(0.05, 0.45)}px`;
+      ha.style.top = `${r.top + r.height * rand(0.55, 0.8)}px`;
+      document.body.appendChild(ha);
+      ha.animate(
+        [{ opacity: 0, transform: `translate(0,0) rotate(${rand(-15, 15)}deg) scale(.5)` },
+         { opacity: 1, transform: `translate(-10px,-20px) rotate(${rand(-15, 15)}deg) scale(1)`, offset: 0.2 },
+         { opacity: 0, transform: `translate(${-rand(40, 110)}px,${rand(40, 90)}px) rotate(${rand(-20, 20)}deg) scale(1)` }],
+        { duration: 1600, delay: i * 550, easing: "ease-out", fill: "both" }
+      ).onfinish = () => ha.remove();
+    });
+  }
+
   function chomp(el, bx, bw) {
     el.remove();
+    sunLaugh();
     bear.classList.remove("charging");
     bear.classList.add("chomping");
     bearState = "chomping";

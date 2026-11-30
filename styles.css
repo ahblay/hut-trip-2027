@@ -293,6 +293,20 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 4rem); }
 @media (prefers-reduced-motion: reduce) { .crow .crow-wing, .crow .crow-head, .crow svg { animation: none !important; } }
 @media print { .crow { display: none !important; } }
 
+/* ---------- The sun laughs when a hiker is eaten ---------- */
+.sun { overflow: visible; }
+.sun .face-laugh { display: none; }
+.sun.laughing .face-normal { display: none; }
+.sun.laughing .face-laugh { display: inline; }
+.sun.laughing { animation: sun-shake .13s ease-in-out infinite alternate; }
+.sun.laughing .sun-mouth { transform-box: fill-box; transform-origin: 50% 0; animation: sun-guffaw .2s ease-in-out infinite alternate; }
+.sun.laughing .sun-tear { animation: sun-tear .5s ease-in infinite; }
+@keyframes sun-shake { from { rotate: -5deg; translate: 0 0; } to { rotate: 5deg; translate: 0 4px; } }
+@keyframes sun-guffaw { from { scale: 1 .7; } to { scale: 1 1; } }
+@keyframes sun-tear { from { translate: 0 0; opacity: 1; } to { translate: 0 22px; opacity: 0; } }
+.sun-ha { position: fixed; z-index: 21; pointer-events: none; font-weight: 800; font-stretch: 68%; font-variation-settings: "wdth" 68; color: #e8860c; text-shadow: 0 2px 0 #fff, 0 0 8px #fff; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .sun.laughing, .sun.laughing .sun-mouth, .sun.laughing .sun-tear { animation: none; } }
+
 /* Print: a handout for the meeting */
 @media print {
   .toc, .scene, .sun, .score-actions button, .sound-toggle { display: none; }
