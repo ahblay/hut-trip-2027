@@ -192,6 +192,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 4rem); }
 }
 .perch.wide { width: calc(var(--s) * 1.5); margin-left: calc(var(--s) * -.75); }
 .perch.flip { scale: -1 1; }
+.perch.vacated { display: none !important; }
 .hut > .perch { bottom: calc(100% + 2px); }
 .decisions li > .perch { bottom: calc(100% - 2px); }
 .profile > .perch.summit { bottom: auto; top: calc(5.8% - var(--s) - 5px); }

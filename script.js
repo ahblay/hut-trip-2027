@@ -504,7 +504,7 @@
   });
 })();
 
-// Squirrels slowly eat the page. They arrive one at a time and stay: each one nibbles
+// Squirrels slowly eat the page. The perched squirrels climb down one at a time and stay: each one nibbles
 // a word letter by letter, then either pauses and carries on with the word before it,
 // or scampers to another word nearby. Eaten letters stay gone until reload.
 (function nibblers() {
@@ -512,7 +512,6 @@
   const TARGETS = ".hero-inner h1, .hero-inner p, .hero-inner dd, main h2, main h3, main p, main li, .site-foot p";
   const SKIP = "table, select, button, svg, script, .time, .when, .nibble, .toc";
   const WORD = /[A-Za-z’']{3,}/g;
-  const MAX_SQUIRRELS = 8;
   const rand = (a, b) => a + Math.random() * (b - a);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const whileHidden = async () => { while (document.hidden) await wait(1000); };
@@ -662,25 +661,14 @@
     sq.el.classList.remove("munching");
   }
 
-  async function arrive(sq, ch) {
-    const size = sizeFor(ch);
-    sq.el.style.width = `${size}px`;
-    setSpot(sq, spotFor(ch, size));
-    document.body.appendChild(sq.el);
-    await sq.el.animate(
-      [{ transform: "translate(36px,-30px)", opacity: 0 }, { transform: "translate(14px,-18px)", opacity: 1, offset: 0.5 }, { transform: "translate(0,0)", opacity: 1 }],
-      { duration: 520, easing: "ease-out" }
-    ).finished;
-  }
-
   // A perched squirrel climbs down from its edge and becomes a nibbler.
   async function leavePerch(sq, perch) {
     const r = perch.getBoundingClientRect();
     sq.el.style.width = `${r.width}px`;
     setSpot(sq, { x: r.left + scrollX, y: r.top + scrollY });
     if (perch.classList.contains("flip")) sq.el.classList.add("face-right");
+    perch.classList.add("vacated");
     document.body.appendChild(sq.el);
-    perch.style.visibility = "hidden";
     await sq.el.animate(
       [{ transform: "translate(0,0)" }, { transform: "translate(0,-10px)", offset: 0.5 }, { transform: "translate(0,0)" }],
       { duration: 300, easing: "ease-out" }
@@ -696,22 +684,15 @@
     const sq = { el, x: 0, y: 0 };
     let word;
 
-    if (perch) {
-      await leavePerch(sq, perch);
-      let range = null;
-      while (!range) {
-        await whileHidden();
-        range = pickWordNear(sq.x, sq.y, 500) || pickVisibleWord();
-        if (!range) await idle(sq, 2000);
-      }
-      word = wrap(range);
-      await hopTo(sq, word.chars[word.chars.length - 1]);
-    } else {
-      let range = null;
-      while (!range) { await whileHidden(); range = pickVisibleWord(); if (!range) await wait(2000); }
-      word = wrap(range);
-      await arrive(sq, word.chars[word.chars.length - 1]);
+    await leavePerch(sq, perch);
+    let range = null;
+    while (!range) {
+      await whileHidden();
+      range = pickWordNear(sq.x, sq.y, 500) || pickVisibleWord();
+      if (!range) await idle(sq, 2000);
     }
+    word = wrap(range);
+    await hopTo(sq, word.chars[word.chars.length - 1]);
 
     for (;;) {
       await whileHidden();
@@ -733,21 +714,20 @@
     return [...document.querySelectorAll('.perch use[href="#squirrel"]')]
       .map((u) => u.closest("svg"))
       .filter((svg) => {
-        if (svg.style.visibility === "hidden") return false;
+        if (svg.classList.contains("vacated")) return false;
         const r = svg.getBoundingClientRect();
         return r.width && r.top >= 0 && r.bottom < innerHeight - 20 && r.left > 0 && r.right < innerWidth;
       });
   }
-  let population = 0;
+  // Only the original perched squirrels eat: each one climbs down when it's in view.
+  // No new squirrels are ever created, so nothing appears out of thin air.
   function recruit() {
-    if (population >= MAX_SQUIRRELS) return;
-    if (!document.hidden) {
-      const perched = perchedOnScreen();
-      const perch = perched.length ? perched[Math.floor(Math.random() * perched.length)] : null;
-      population++;
-      life(perch).catch(() => {});
-    }
-    setTimeout(recruit, rand(40000, 60000));
+    if (!document.querySelector('.perch:not(.vacated) use[href="#squirrel"]')) return; // all are busy eating
+    const perched = document.hidden ? [] : perchedOnScreen();
+    if (!perched.length) { setTimeout(recruit, 3000); return; } // wait until one is in view
+    const perch = perched[Math.floor(Math.random() * perched.length)];
+    life(perch).catch((err) => console.error("Squirrel stopped eating:", err));
+    setTimeout(recruit, rand(10000, 18000));
   }
   setTimeout(recruit, 5000);
 })();
