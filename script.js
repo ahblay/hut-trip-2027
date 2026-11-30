@@ -172,24 +172,107 @@
   if (wantOn) start(); // succeeds only where the browser permits autoplay
 })();
 
-// Easter egg: press "b" to send a bear strolling across the bottom of the page.
-(function bearWalk() {
+// Easter eggs: press "h" for a group of hikers walking right to left, "b" for a bear
+// walking left to right. If the hikers are out when the bear appears, they turn and run.
+(function wildlife() {
   const bear = document.getElementById("bear");
-  if (!bear || !bear.animate) return;
-  let walking = false;
-  addEventListener("keydown", (e) => {
-    if (e.key !== "b" && e.key !== "B") return;
-    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || walking) return;
+  const hikers = document.getElementById("hikers");
+  const hikerSvg = document.getElementById("hikers-svg");
+  if (!bear || !hikers || !bear.animate) return;
+
+  // Draw three hikers facing left. Ground line is y = 134.
+  const crew = [
+    { x: 0,   s: 1,    jacket: "#d8402f", sleeve: "#a8301f", pants: "#3b4a5a", pantsBack: "#2c3845", pack: "#2e6f8e", hat: "#c9a86a", d: 0 },
+    { x: 66,  s: 0.93, jacket: "#f2b134", sleeve: "#c98d1c", pants: "#5a4636", pantsBack: "#45352a", pack: "#4c8a3e", hat: "#2f4f6f", d: -0.25 },
+    { x: 132, s: 0.97, jacket: "#3e7487", sleeve: "#2d5868", pants: "#2a2a2a", pantsBack: "#1a1a1a", pack: "#b5622d", hat: "#7a9a3a", d: -0.5 },
+  ];
+  const leg = (cls, fill, delay) => `<g class="h-limb ${cls}" style="animation-delay:${delay}s">
+      <rect x="25" y="80" width="10" height="46" rx="3" fill="${fill}"/>
+      <path d="M20 124 h16 v8 h-17 q-3 0 -3 -3 q0 -5 4 -5 z" fill="#3a2a1e"/></g>`;
+  const arm = (cls, fill, delay) => `<g class="h-limb ${cls}" style="animation-delay:${delay}s">
+      <rect x="25" y="47" width="8" height="30" rx="4" fill="${fill}"/>
+      <line x1="29" y1="74" x2="17" y2="134" stroke="#4a4f55" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="29" cy="77" r="3.6" fill="#e8b98f"/></g>`;
+  hikerSvg.innerHTML = crew.map((h) => `
+    <g transform="translate(${h.x},${(134 * (1 - h.s)).toFixed(1)}) scale(${h.s})">
+     <g class="h-hiker">
+      ${leg("h-l2", h.pantsBack, h.d)}
+      ${arm("h-a2", h.sleeve, h.d)}
+      <g class="h-body" style="animation-delay:${h.d}s">
+        <rect x="36" y="38" width="15" height="36" rx="4" fill="${h.pack}"/>
+        <rect x="37" y="33" width="13" height="7" rx="3.5" fill="#d9cdb4"/>
+        <rect x="20" y="42" width="20" height="42" rx="6" fill="${h.jacket}"/>
+        <circle cx="28" cy="30" r="10" fill="#e8b98f"/>
+        <circle cx="18.6" cy="32" r="2.4" fill="#e8b98f"/>
+        <circle cx="23" cy="28.5" r="1.5" fill="#2a1a10"/>
+        <path d="M19 23 Q20 10 29 10 Q37.5 10 37.5 23 Z" fill="${h.hat}"/>
+        <ellipse cx="28" cy="23" rx="14" ry="3.4" fill="${h.hat}"/>
+        <text class="h-alert" x="28" y="4" text-anchor="middle" font-size="17" font-weight="800" fill="#d8402f" font-family="Archivo, sans-serif">!</text>
+      </g>
+      ${leg("h-l1", h.pants, h.d)}
+      ${arm("h-a1", h.sleeve, h.d)}
+     </g>
+    </g>`).join("");
+
+  const ignore = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return true;
     const t = e.target;
-    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-    walking = true;
+    return !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)));
+  };
+  const xOf = (el) => new DOMMatrix(getComputedStyle(el).transform).m41;
+
+  let bearWalking = false;
+  function bearGo() {
+    if (bearWalking) return;
+    bearWalking = true;
     bear.hidden = false;
     const w = bear.getBoundingClientRect().width;
-    const distance = innerWidth + w * 2;
     const walk = bear.animate(
       [{ transform: `translateX(${-w}px)` }, { transform: `translateX(${innerWidth + w}px)` }],
-      { duration: (distance / 110) * 1000, easing: "linear" }
+      { duration: ((innerWidth + w * 2) / 110) * 1000, easing: "linear" }
     );
-    walk.onfinish = walk.oncancel = () => { bear.hidden = true; walking = false; };
+    walk.onfinish = walk.oncancel = () => { bear.hidden = true; bearWalking = false; };
+  }
+
+  let hikerAnim = null, hikerState = "off"; // off | walking | startled | running
+  function hikersDone() { hikers.hidden = true; hikers.classList.remove("startled", "running"); hikerState = "off"; hikerAnim = null; }
+  function hikersGo() {
+    if (hikerState !== "off") return;
+    hikerState = "walking";
+    hikers.hidden = false;
+    const w = hikers.getBoundingClientRect().width;
+    hikerAnim = hikers.animate(
+      [{ transform: `translateX(${innerWidth}px)` }, { transform: `translateX(${-w}px)` }],
+      { duration: ((innerWidth + w) / 90) * 1000, easing: "linear" }
+    );
+    hikerAnim.onfinish = hikersDone;
+  }
+  function hikersFlee() {
+    if (hikerState !== "walking") return;
+    hikerState = "startled";
+    hikerAnim.pause();
+    hikers.classList.add("startled");
+    setTimeout(() => {
+      const x = xOf(hikers);
+      hikerAnim.onfinish = null;
+      hikerAnim.cancel();
+      hikers.style.transform = `translateX(${x}px)`;
+      hikers.classList.remove("startled");
+      hikers.classList.add("running");
+      hikerState = "running";
+      const run = hikers.animate(
+        [{ transform: `translateX(${x}px)` }, { transform: `translateX(${innerWidth + 20}px)` }],
+        { duration: Math.max(600, ((innerWidth + 20 - x) / 420) * 1000), easing: "ease-in" }
+      );
+      hikerAnim = run;
+      run.onfinish = () => { hikers.style.transform = ""; hikersDone(); };
+    }, 550);
+  }
+
+  addEventListener("keydown", (e) => {
+    if (ignore(e)) return;
+    const k = e.key.toLowerCase();
+    if (k === "h") hikersGo();
+    else if (k === "b") { bearGo(); hikersFlee(); }
   });
 })();

@@ -235,6 +235,29 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 4rem); }
 @media (prefers-reduced-motion: reduce) { .bear .leg, .bear .bear-body { animation: none; } }
 @media print { .bear { display: none !important; } }
 
+/* ---------- Hikers easter egg (press "h", then "b") ---------- */
+.hikers { position: fixed; left: 0; bottom: calc(4px + env(safe-area-inset-bottom, 0px)); z-index: 18; width: clamp(150px, 19vw, 250px); pointer-events: none; will-change: transform; }
+.hikers-inner { transition: scale .18s ease-in-out; }
+.hikers.running .hikers-inner { scale: -1 1; }
+.hikers svg { display: block; width: 100%; height: auto; overflow: visible; }
+.hikers .h-limb { transform-box: fill-box; transform-origin: 50% 0; }
+.hikers .h-l1, .hikers .h-a2 { animation: hiker-swing .7s ease-in-out infinite alternate; }
+.hikers .h-l2, .hikers .h-a1 { animation: hiker-swing .7s ease-in-out infinite alternate-reverse; }
+.hikers .h-body { animation: hiker-bob .35s ease-in-out infinite alternate; }
+.hikers .h-alert { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; }
+.hikers.startled .h-limb, .hikers.startled .h-body { animation-play-state: paused; }
+.hikers.startled .h-alert, .hikers.running .h-alert { opacity: 1; animation: alert-pop .3s ease-out; }
+.hikers.running .h-l1, .hikers.running .h-a2 { animation: hiker-run .26s linear infinite alternate; }
+.hikers.running .h-l2, .hikers.running .h-a1 { animation: hiker-run .26s linear infinite alternate-reverse; }
+.hikers.running .h-body { animation: hiker-bob .13s linear infinite alternate; }
+.hikers.running .h-hiker { rotate: -8deg; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes hiker-swing { from { rotate: -20deg; } to { rotate: 20deg; } }
+@keyframes hiker-run { from { rotate: -34deg; } to { rotate: 34deg; } }
+@keyframes hiker-bob { from { translate: 0 0; } to { translate: 0 -2px; } }
+@keyframes alert-pop { from { scale: .2; } 70% { scale: 1.3; } to { scale: 1; } }
+@media (prefers-reduced-motion: reduce) { .hikers .h-limb, .hikers .h-body, .hikers .h-alert { animation: none !important; } }
+@media print { .hikers { display: none !important; } }
+
 /* Print: a handout for the meeting */
 @media print {
   .toc, .scene, .sun, .score-actions button, .sound-toggle { display: none; }
