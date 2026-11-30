@@ -504,15 +504,18 @@
   });
 })();
 
-// Squirrels slowly eat the page. Every so often one hops onto a visible word,
-// nibbles it letter by letter and scampers off. Eaten letters stay gone until reload.
+// Squirrels slowly eat the page. They arrive one at a time and stay: each one nibbles
+// a word letter by letter, then either pauses and carries on with the word before it,
+// or scampers to another word nearby. Eaten letters stay gone until reload.
 (function nibblers() {
   if (!document.getElementById("squirrel") || !document.body.animate) return;
   const TARGETS = ".hero-inner h1, .hero-inner p, .hero-inner dd, main h2, main h3, main p, main li, .site-foot p";
-  const SKIP = "table, select, button, svg, script, .time, .when, .nibble, .nav, .toc";
+  const SKIP = "table, select, button, svg, script, .time, .when, .nibble, .toc";
+  const WORD = /[A-Za-z’']{3,}/g;
+  const MAX_SQUIRRELS = 4;
   const rand = (a, b) => a + Math.random() * (b - a);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  let busy = false;
+  const whileHidden = async () => { while (document.hidden) await wait(1000); };
 
   function textNodes() {
     const seen = new Set(), out = [];
@@ -525,22 +528,48 @@
     });
     return out;
   }
+  const rangeFor = (node, m) => { const r = document.createRange(); r.setStart(node, m.index); r.setEnd(node, m.index + m[0].length); return r; };
 
-  // Pick a word that is fully on screen, clear of the nav bar and the bear's strip.
-  function pickWord() {
+  // A random word that is fully on screen, clear of the nav bar and the bear's strip.
+  function pickVisibleWord() {
     const nodes = textNodes();
     for (let tries = 0; tries < 80 && nodes.length; tries++) {
       const n = nodes[Math.floor(Math.random() * nodes.length)];
-      const words = [...n.nodeValue.matchAll(/[A-Za-z’']{3,}/g)];
+      const words = [...n.nodeValue.matchAll(WORD)];
       if (!words.length) continue;
-      const m = words[Math.floor(Math.random() * words.length)];
-      const range = document.createRange();
-      range.setStart(n, m.index); range.setEnd(n, m.index + m[0].length);
+      const range = rangeFor(n, words[Math.floor(Math.random() * words.length)]);
       const r = range.getBoundingClientRect();
       if (!r.width || r.top < 70 || r.bottom > innerHeight - 120 || r.left < 8 || r.right > innerWidth - 50) continue;
       return range;
     }
     return null;
+  }
+
+  // A word near a point on the page (document coordinates).
+  function pickWordNear(x, y, maxD) {
+    const vx = x - scrollX, vy = y - scrollY, found = [];
+    for (const n of textNodes()) {
+      const pr = n.parentElement.getBoundingClientRect();
+      const ddx = Math.max(pr.left - vx, 0, vx - pr.right), ddy = Math.max(pr.top - vy, 0, vy - pr.bottom);
+      if (Math.hypot(ddx, ddy) > maxD) continue;
+      for (const m of n.nodeValue.matchAll(WORD)) {
+        const range = rangeFor(n, m), r = range.getBoundingClientRect();
+        if (!r.width) continue;
+        const d = Math.hypot(r.right - vx, r.top + r.height / 2 - vy);
+        if (d < maxD) found.push({ range, d });
+      }
+    }
+    if (!found.length) return null;
+    found.sort((p, q) => p.d - q.d);
+    return found[Math.floor(Math.random() * Math.min(6, found.length))].range;
+  }
+
+  // The word just before one the squirrel has finished, in the same run of text.
+  function wordBefore(span) {
+    const prev = span.previousSibling;
+    if (!prev || prev.nodeType !== 3 || prev.parentElement.closest(SKIP)) return null;
+    const words = [...prev.nodeValue.matchAll(WORD)];
+    return words.length ? rangeFor(prev, words[words.length - 1]) : null;
   }
 
   function wrap(range) {
@@ -549,13 +578,14 @@
     range.surroundContents(span);
     const word = span.textContent;
     span.textContent = "";
-    return [...word].map((ch) => {
+    const chars = [...word].map((ch) => {
       const c = document.createElement("span");
       c.className = "nib-char";
       c.textContent = ch;
       span.appendChild(c);
       return c;
     });
+    return { span, chars };
   }
 
   function crumbs(ch) {
@@ -576,56 +606,108 @@
     }
   }
 
-  async function eatAWord() {
-    const range = pickWord();
-    if (!range) return;
-    busy = true;
-    const chars = wrap(range);
-    const fs = parseFloat(getComputedStyle(chars[0]).fontSize);
-    const size = Math.max(26, Math.min(54, fs * 2.1));
-    const sq = document.createElement("div");
-    sq.className = "nibbler";
-    sq.setAttribute("aria-hidden", "true");
-    sq.style.width = `${size}px`;
-    sq.innerHTML = `<svg viewBox="0 0 64 64" focusable="false"><use href="#squirrel" width="64" height="64"/></svg>`;
-    // Put the squirrel's mouth at the right edge of the letter being eaten.
-    const place = (ch) => {
-      const r = ch.getBoundingClientRect();
-      sq.style.left = `${r.right + scrollX - size * 0.12}px`;
-      sq.style.top = `${r.top + scrollY + r.height / 2 - size * 0.47}px`;
-    };
-    place(chars[chars.length - 1]);
-    document.body.appendChild(sq);
-    await sq.animate(
-      [{ transform: "translate(36px,-30px)", opacity: 0 }, { transform: "translate(14px,-18px)", opacity: 1, offset: 0.5 }, { transform: "translate(0,0)", opacity: 1 }],
-      { duration: 520, easing: "ease-out" }
-    ).finished;
+  const sizeFor = (ch) => Math.max(26, Math.min(54, parseFloat(getComputedStyle(ch).fontSize) * 2.1));
+  // Where the squirrel stands so its mouth is at the right edge of a letter.
+  function spotFor(ch, size) {
+    const r = ch.getBoundingClientRect();
+    return { x: r.right + scrollX - size * 0.12, y: r.top + scrollY + r.height / 2 - size * 0.47 };
+  }
+  function setSpot(sq, p) { sq.el.style.left = `${p.x}px`; sq.el.style.top = `${p.y}px`; sq.x = p.x; sq.y = p.y; }
 
-    sq.classList.add("munching");
-    const keep = chars.length > 3 && Math.random() < 0.4 ? 1 : 0; // sometimes leaves the first letter
+  async function idle(sq, ms) {
+    sq.el.classList.add("idle");
+    await wait(ms);
+    sq.el.classList.remove("idle");
+  }
+
+  // Scamper to a letter in a series of small hops.
+  async function hopTo(sq, ch) {
+    const size = sizeFor(ch), to = spotFor(ch, size);
+    const dx = to.x - sq.x, dy = to.y - sq.y, dist = Math.hypot(dx, dy);
+    sq.el.classList.add("hopping");
+    sq.el.classList.toggle("face-right", dx > 20);
+    sq.el.style.width = `${size}px`;
+    const hops = Math.max(1, Math.ceil(dist / 110));
+    const start = { x: sq.x, y: sq.y };
+    for (let k = 1; k <= hops; k++) {
+      const p = { x: start.x + (dx * k) / hops, y: start.y + (dy * k) / hops };
+      const sx = p.x - sq.x, sy = p.y - sq.y;
+      setSpot(sq, p);
+      await sq.el.animate(
+        [{ transform: `translate(${-sx}px, ${-sy}px)` }, { transform: `translate(${-sx / 2}px, ${-sy / 2 - 14}px)` }, { transform: "translate(0,0)" }],
+        { duration: 230, easing: "ease-in-out" }
+      ).finished;
+    }
+    sq.el.classList.remove("hopping", "face-right");
+  }
+
+  async function eat(sq, chars) {
+    const keep = chars.length > 3 && Math.random() < 0.35 ? 1 : 0; // sometimes leaves the first letter
+    sq.el.classList.add("munching");
     for (let i = chars.length - 1; i >= keep; i--) {
-      place(chars[i]);
+      await whileHidden();
+      setSpot(sq, spotFor(chars[i], sizeFor(chars[i])));
       await wait(140);
+      if (Math.random() < 0.07) { // a breather mid-word
+        sq.el.classList.remove("munching");
+        await idle(sq, rand(1500, 3500));
+        sq.el.classList.add("munching");
+      }
       chars[i].classList.add("bitten");
       await wait(rand(180, 300));
       crumbs(chars[i]);
       chars[i].classList.add("eaten");
       await wait(rand(60, 160));
     }
-    sq.classList.remove("munching");
-    await sq.animate(
-      [{ transform: "translate(0,0)", opacity: 1 }, { transform: "translate(18px,-18px)", opacity: 1, offset: 0.4 }, { transform: "translate(64px,0)", opacity: 0 }],
-      { duration: 620, easing: "ease-in", fill: "forwards" }
-    ).finished;
-    sq.remove();
-    busy = false;
+    sq.el.classList.remove("munching");
   }
 
-  function loop() {
-    if (!document.hidden && !busy) eatAWord().catch(() => { busy = false; });
-    setTimeout(loop, rand(8000, 14000));
+  async function arrive(sq, ch) {
+    const size = sizeFor(ch);
+    sq.el.style.width = `${size}px`;
+    setSpot(sq, spotFor(ch, size));
+    document.body.appendChild(sq.el);
+    await sq.el.animate(
+      [{ transform: "translate(36px,-30px)", opacity: 0 }, { transform: "translate(14px,-18px)", opacity: 1, offset: 0.5 }, { transform: "translate(0,0)", opacity: 1 }],
+      { duration: 520, easing: "ease-out" }
+    ).finished;
   }
-  setTimeout(loop, 15000);
+
+  async function life() {
+    const el = document.createElement("div");
+    el.className = "nibbler";
+    el.setAttribute("aria-hidden", "true");
+    el.innerHTML = `<svg viewBox="0 0 64 64" focusable="false"><use href="#squirrel" width="64" height="64"/></svg>`;
+    const sq = { el, x: 0, y: 0 };
+
+    let range = null;
+    while (!range) { await whileHidden(); range = pickVisibleWord(); if (!range) await wait(2000); }
+    let word = wrap(range);
+    await arrive(sq, word.chars[word.chars.length - 1]);
+
+    for (;;) {
+      await whileHidden();
+      await eat(sq, word.chars);
+      let next = null;
+      if (Math.random() < 0.5) {
+        await idle(sq, rand(1500, 4500));          // sit a while, then carry on where it left off
+        next = wordBefore(word.span);
+      }
+      next = next || pickWordNear(sq.x, sq.y, 260) || pickVisibleWord();
+      if (!next) { await idle(sq, 3000); continue; }
+      word = wrap(next);                            // claim it so other squirrels leave it alone
+      await hopTo(sq, word.chars[word.chars.length - 1]);
+    }
+  }
+
+  let population = 0;
+  function recruit() {
+    if (population >= MAX_SQUIRRELS) return;
+    population++;
+    life().catch(() => {});
+    setTimeout(recruit, rand(40000, 60000));
+  }
+  setTimeout(recruit, 5000);
 })();
 
 // Mushrooms slowly take over the page. Colonies spread outward from the perched
@@ -694,5 +776,5 @@
     setTimeout(tick, rand(3500, 6000));
   }
 
-  setTimeout(() => { seed(); tick(); }, 25000);
+  setTimeout(() => { seed(); tick(); }, 8000);
 })();
