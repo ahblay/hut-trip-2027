@@ -233,6 +233,7 @@
     bear.hidden = true; bear.style.transform = "";
     bear.classList.remove("charging", "chomping");
     bearState = "off"; bearAnim = null;
+    setTimeout(() => { if (bearState === "off") crowsReturn(); }, 600);
   }
   function bearWalkFrom(x0, speed) {
     const end = innerWidth + bear.getBoundingClientRect().width;
@@ -245,6 +246,7 @@
   function bearGo() {
     if (bearState !== "off") return;
     bearState = "walking";
+    crowsScatter();
     bear.hidden = false;
     bearWalkFrom(-bear.getBoundingClientRect().width, 110);
   }
@@ -365,6 +367,7 @@
     puddle.style.width = `${pw}px`;
     puddle.style.left = `${mouthX - pw * 0.6}px`;
     document.body.appendChild(puddle);
+    puddles.push({ cx: mouthX - pw * 0.6 + pw / 2, w: pw, crows: [] });
     puddle.animate(
       [{ transform: "scale(.1, .2)", opacity: 0 }, { transform: "scale(1, 1)", opacity: 1 }],
       { duration: 1100, delay: 250, easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" }
@@ -390,6 +393,75 @@
       straggling = false;
       bearWalkFrom(bx, 110);
     }, 1300);
+  }
+
+  // ----- Crows gather on the puddles whenever the bear is away -----
+  const puddles = [];
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const crowSvg = (faceRight) => `<svg viewBox="0 0 60 44" focusable="false"><g${faceRight ? ' transform="translate(60,0) scale(-1,1)"' : ""}>
+      <g class="crow-legs" stroke="#2b2b2b" stroke-width="1.6" stroke-linecap="round" fill="none">
+        <path d="M29 31 L27 42 M24 42 L31 42"/><path d="M35 31 L35 42 M32 42 L38 42"/></g>
+      <path d="M40 23 L58 29 L56 34 L38 30 Z" fill="#15171b"/>
+      <ellipse cx="32" cy="25" rx="14" ry="9" fill="#1d1f24"/>
+      <g class="crow-head"><circle cx="18" cy="17" r="7" fill="#1d1f24"/>
+        <path d="M12.5 14.5 L2 18.5 L12.5 20.5 Z" fill="#3a3c42"/>
+        <circle cx="15.8" cy="15.4" r="1.4" fill="#e6e6e6"/><circle cx="15.6" cy="15.4" r=".7" fill="#111"/></g>
+      <g class="crow-wing"><path d="M25 21 Q38 13 51 24 Q40 29 27 27 Z" fill="#2a2d33"/></g>
+    </g></svg>`;
+
+  function landCrows(p) {
+    const n = Math.random() < 0.5 ? 2 : 3;
+    const cw = Math.max(26, Math.min(38, p.w * 0.4));
+    for (let i = 0; i < n; i++) {
+      const fromRight = Math.random() < 0.5;
+      const faceRight = !fromRight;
+      const tx = p.cx - cw / 2 + (i - (n - 1) / 2) * cw * 0.8 + rand(-4, 4);
+      const x0 = tx + (fromRight ? 1 : -1) * (innerWidth * 0.45 + rand(0, 200));
+      const y0 = innerHeight * rand(0.55, 0.9);
+      const el = document.createElement("div");
+      el.className = "crow flying";
+      el.setAttribute("aria-hidden", "true");
+      el.style.width = `${cw}px`;
+      el.style.setProperty("--peck", `${rand(2.2, 4.2).toFixed(2)}s`);
+      el.style.setProperty("--peck-delay", `${-rand(0, 3).toFixed(2)}s`);
+      el.style.setProperty("--hop", `${rand(5, 9).toFixed(2)}s`);
+      el.style.setProperty("--hop-delay", `${-rand(0, 6).toFixed(2)}s`);
+      el.innerHTML = crowSvg(faceRight);
+      document.body.appendChild(el);
+      const crow = { el, faceRight, anim: null };
+      crow.anim = el.animate(
+        [{ transform: `translate(${x0}px, ${-y0}px)` },
+         { transform: `translate(${(x0 + tx) / 2}px, ${-y0 * 0.5}px)`, offset: 0.55 },
+         { transform: `translate(${tx + (fromRight ? 16 : -16)}px, -18px)`, offset: 0.88 },
+         { transform: `translate(${tx}px, 0px)` }],
+        { duration: rand(2400, 3600), delay: i * 380 + rand(0, 300), easing: "ease-out", fill: "both" }
+      );
+      crow.anim.onfinish = () => {
+        el.style.transform = `translate(${tx}px, 0px)`;
+        stop(crow.anim); crow.anim = null;
+        el.classList.replace("flying", "landed");
+      };
+      p.crows.push(crow);
+    }
+  }
+  function crowsReturn() { puddles.forEach((p) => { if (!p.crows.length) landCrows(p); }); }
+  function crowsScatter() {
+    puddles.forEach((p) => {
+      p.crows.forEach(({ el, faceRight, anim }) => {
+        const m = new DOMMatrix(getComputedStyle(el).transform);
+        stop(anim);
+        el.style.transform = `translate(${m.m41}px, ${m.m42}px)`;
+        el.classList.remove("landed"); el.classList.add("flying");
+        const dx = (faceRight ? 1 : -1) * (innerWidth * 0.5 + rand(0, 200));
+        el.animate(
+          [{ transform: `translate(${m.m41}px, ${m.m42}px)` },
+           { transform: `translate(${m.m41 + dx * 0.25}px, ${m.m42 - 60}px)`, offset: 0.3 },
+           { transform: `translate(${m.m41 + dx}px, ${-innerHeight}px)` }],
+          { duration: rand(1300, 1900), delay: rand(0, 250), easing: "ease-in", fill: "both" }
+        ).onfinish = () => el.remove();
+      });
+      p.crows = [];
+    });
   }
 
   addEventListener("keydown", (e) => {

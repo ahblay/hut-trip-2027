@@ -278,6 +278,21 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 4rem); }
 .puddle svg { display: block; width: 100%; height: auto; overflow: visible; }
 @media print { .puddle { display: none !important; } }
 
+/* ---------- Crows on the puddles ---------- */
+.crow { position: fixed; left: 0; bottom: calc(3px + env(safe-area-inset-bottom, 0px)); z-index: 17; width: 32px; pointer-events: none; }
+.crow svg { display: block; width: 100%; height: auto; overflow: visible; }
+.crow .crow-wing { transform-box: fill-box; transform-origin: 12% 45%; }
+.crow .crow-head { transform-box: fill-box; transform-origin: 85% 85%; }
+.crow.flying .crow-legs { display: none; }
+.crow.flying .crow-wing { animation: crow-flap .15s ease-in-out infinite alternate; }
+.crow.landed .crow-head { animation: crow-peck var(--peck, 3s) ease-in-out infinite var(--peck-delay, 0s); }
+.crow.landed svg { animation: crow-hop var(--hop, 7s) ease-in-out infinite var(--hop-delay, 0s); }
+@keyframes crow-flap { from { rotate: 22deg; } to { rotate: -60deg; } }
+@keyframes crow-peck { 0%, 76%, 100% { rotate: 0deg; } 82% { rotate: -40deg; } 87% { rotate: -6deg; } 92% { rotate: -36deg; } }
+@keyframes crow-hop { 0%, 90%, 100% { translate: 0 0; } 94% { translate: 0 -6px; } }
+@media (prefers-reduced-motion: reduce) { .crow .crow-wing, .crow .crow-head, .crow svg { animation: none !important; } }
+@media print { .crow { display: none !important; } }
+
 /* Print: a handout for the meeting */
 @media print {
   .toc, .scene, .sun, .score-actions button, .sound-toggle { display: none; }
