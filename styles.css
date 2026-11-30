@@ -258,6 +258,22 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 4rem); }
 @media (prefers-reduced-motion: reduce) { .hikers .h-limb, .hikers .h-body, .hikers .h-alert { animation: none !important; } }
 @media print { .hikers { display: none !important; } }
 
+/* ---------- Bear catches the straggler (h, b, h) ---------- */
+.hikers.straggler { z-index: 18; }
+.hikers.straggler .h-limb { animation-duration: .5s !important; }
+.hikers.straggler .h-body { animation-duration: .25s !important; }
+.bear.charging .leg { animation-duration: .32s; }
+.bear.charging .bear-body { animation-duration: .16s; }
+.bear.chomping .leg, .bear.chomping .bear-body { animation-play-state: paused; }
+.bear.chomping svg { transform-origin: 85% 100%; animation: bear-chomp .2s ease-in-out 6 alternate; }
+@keyframes bear-chomp { to { scale: 1.06 .93; } }
+.chomp-burst { position: fixed; z-index: 21; display: flex; flex-direction: column; align-items: center; pointer-events: none; white-space: nowrap; }
+.chomp-word { font-size: clamp(2rem, 4.5vw, 3.2rem); font-weight: 800; font-stretch: 68%; font-variation-settings: "wdth" 68; color: #d8402f; rotate: -8deg; text-shadow: 0 3px 0 #fff, 0 0 10px #fff; letter-spacing: .01em; }
+.chomp-note { margin-top: .35rem; font-size: .85rem; font-weight: 600; color: var(--snow); background: var(--slate); padding: .25rem .6rem; border-radius: 4px; }
+.flying-hat { position: fixed; z-index: 21; width: 40px; pointer-events: none; }
+.flying-hat svg { display: block; width: 100%; height: auto; }
+@media print { .chomp-burst, .flying-hat, .straggler { display: none !important; } }
+
 /* Print: a handout for the meeting */
 @media print {
   .toc, .scene, .sun, .score-actions button, .sound-toggle { display: none; }

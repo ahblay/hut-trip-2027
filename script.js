@@ -174,18 +174,20 @@
 
 // Easter eggs: press "h" for a group of hikers walking right to left, "b" for a bear
 // walking left to right. If the hikers are out when the bear appears, they turn and run.
+// Press "h" again while they run and the slowest hiker falls behind and is caught.
 (function wildlife() {
   const bear = document.getElementById("bear");
   const hikers = document.getElementById("hikers");
   const hikerSvg = document.getElementById("hikers-svg");
   if (!bear || !hikers || !bear.animate) return;
 
-  // Draw three hikers facing left. Ground line is y = 134.
+  // Three hikers facing left. Ground line is y = 134. The last one is the straggler.
   const crew = [
     { x: 0,   s: 1,    jacket: "#d8402f", sleeve: "#a8301f", pants: "#3b4a5a", pantsBack: "#2c3845", pack: "#2e6f8e", hat: "#c9a86a", d: 0 },
     { x: 66,  s: 0.93, jacket: "#f2b134", sleeve: "#c98d1c", pants: "#5a4636", pantsBack: "#45352a", pack: "#4c8a3e", hat: "#2f4f6f", d: -0.25 },
     { x: 132, s: 0.97, jacket: "#3e7487", sleeve: "#2d5868", pants: "#2a2a2a", pantsBack: "#1a1a1a", pack: "#b5622d", hat: "#7a9a3a", d: -0.5 },
   ];
+  const STRAGGLER = 2;
   const leg = (cls, fill, delay) => `<g class="h-limb ${cls}" style="animation-delay:${delay}s">
       <rect x="25" y="80" width="10" height="46" rx="3" fill="${fill}"/>
       <path d="M20 124 h16 v8 h-17 q-3 0 -3 -3 q0 -5 4 -5 z" fill="#3a2a1e"/></g>`;
@@ -193,8 +195,9 @@
       <rect x="25" y="47" width="8" height="30" rx="4" fill="${fill}"/>
       <line x1="29" y1="74" x2="17" y2="134" stroke="#4a4f55" stroke-width="2" stroke-linecap="round"/>
       <circle cx="29" cy="77" r="3.6" fill="#e8b98f"/></g>`;
-  hikerSvg.innerHTML = crew.map((h) => `
-    <g transform="translate(${h.x},${(134 * (1 - h.s)).toFixed(1)}) scale(${h.s})">
+  const hatPath = (fill) => `<path d="M19 23 Q20 10 29 10 Q37.5 10 37.5 23 Z" fill="${fill}"/><ellipse cx="28" cy="23" rx="14" ry="3.4" fill="${fill}"/>`;
+  const hikerMarkup = (h, i) => `
+    <g data-i="${i}" transform="translate(${h.x},${(134 * (1 - h.s)).toFixed(1)}) scale(${h.s})">
      <g class="h-hiker">
       ${leg("h-l2", h.pantsBack, h.d)}
       ${arm("h-a2", h.sleeve, h.d)}
@@ -205,14 +208,15 @@
         <circle cx="28" cy="30" r="10" fill="#e8b98f"/>
         <circle cx="18.6" cy="32" r="2.4" fill="#e8b98f"/>
         <circle cx="23" cy="28.5" r="1.5" fill="#2a1a10"/>
-        <path d="M19 23 Q20 10 29 10 Q37.5 10 37.5 23 Z" fill="${h.hat}"/>
-        <ellipse cx="28" cy="23" rx="14" ry="3.4" fill="${h.hat}"/>
+        ${hatPath(h.hat)}
         <text class="h-alert" x="28" y="4" text-anchor="middle" font-size="17" font-weight="800" fill="#d8402f" font-family="Archivo, sans-serif">!</text>
       </g>
       ${leg("h-l1", h.pants, h.d)}
       ${arm("h-a1", h.sleeve, h.d)}
      </g>
-    </g>`).join("");
+    </g>`;
+  hikerSvg.innerHTML = crew.map(hikerMarkup).join("");
+  const stragglerInGroup = hikerSvg.querySelector(`[data-i="${STRAGGLER}"]`);
 
   const ignore = (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return true;
@@ -220,24 +224,43 @@
     return !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)));
   };
   const xOf = (el) => new DOMMatrix(getComputedStyle(el).transform).m41;
+  const stop = (anim) => { if (anim) { anim.onfinish = anim.oncancel = null; anim.cancel(); } };
 
-  let bearWalking = false;
-  function bearGo() {
-    if (bearWalking) return;
-    bearWalking = true;
-    bear.hidden = false;
-    const w = bear.getBoundingClientRect().width;
-    const walk = bear.animate(
-      [{ transform: `translateX(${-w}px)` }, { transform: `translateX(${innerWidth + w}px)` }],
-      { duration: ((innerWidth + w * 2) / 110) * 1000, easing: "linear" }
+  // ----- Bear -----
+  let bearAnim = null, bearState = "off"; // off | walking | charging | chomping | leaving
+  function bearHide() {
+    stop(bearAnim);
+    bear.hidden = true; bear.style.transform = "";
+    bear.classList.remove("charging", "chomping");
+    bearState = "off"; bearAnim = null;
+  }
+  function bearWalkFrom(x0, speed) {
+    const end = innerWidth + bear.getBoundingClientRect().width;
+    bearAnim = bear.animate(
+      [{ transform: `translateX(${x0}px)` }, { transform: `translateX(${end}px)` }],
+      { duration: Math.max(300, ((end - x0) / speed) * 1000), easing: "linear", fill: "forwards" }
     );
-    walk.onfinish = walk.oncancel = () => { bear.hidden = true; bearWalking = false; };
+    bearAnim.onfinish = bearHide;
+  }
+  function bearGo() {
+    if (bearState !== "off") return;
+    bearState = "walking";
+    bear.hidden = false;
+    bearWalkFrom(-bear.getBoundingClientRect().width, 110);
   }
 
+  // ----- Hikers -----
   let hikerAnim = null, hikerState = "off"; // off | walking | startled | running
-  function hikersDone() { hikers.hidden = true; hikers.classList.remove("startled", "running"); hikerState = "off"; hikerAnim = null; }
+  let straggleQueued = false, straggling = false;
+  function hikersDone() {
+    stop(hikerAnim);
+    hikers.hidden = true; hikers.style.transform = "";
+    hikers.classList.remove("startled", "running");
+    stragglerInGroup.style.visibility = "";
+    hikerState = "off"; hikerAnim = null; straggleQueued = false;
+  }
   function hikersGo() {
-    if (hikerState !== "off") return;
+    if (hikerState !== "off" || straggling) return;
     hikerState = "walking";
     hikers.hidden = false;
     const w = hikers.getBoundingClientRect().width;
@@ -254,25 +277,110 @@
     hikers.classList.add("startled");
     setTimeout(() => {
       const x = xOf(hikers);
-      hikerAnim.onfinish = null;
-      hikerAnim.cancel();
+      stop(hikerAnim);
       hikers.style.transform = `translateX(${x}px)`;
       hikers.classList.remove("startled");
       hikers.classList.add("running");
       hikerState = "running";
-      const run = hikers.animate(
+      hikerAnim = hikers.animate(
         [{ transform: `translateX(${x}px)` }, { transform: `translateX(${innerWidth + 20}px)` }],
-        { duration: Math.max(600, ((innerWidth + 20 - x) / 420) * 1000), easing: "ease-in" }
+        { duration: Math.max(900, ((innerWidth + 20 - x) / 320) * 1000), easing: "ease-in", fill: "forwards" }
       );
-      hikerAnim = run;
-      run.onfinish = () => { hikers.style.transform = ""; hikersDone(); };
+      hikerAnim.onfinish = hikersDone;
+      if (straggleQueued) straggle();
     }, 550);
+  }
+
+  // ----- The straggler gets caught -----
+  function straggle() {
+    if (straggling || hikerState !== "running" || (bearState !== "walking")) return;
+    straggling = true;
+    const w = hikers.getBoundingClientRect().width;
+    let sx = xOf(hikers);
+    stragglerInGroup.style.visibility = "hidden";
+
+    const el = document.createElement("div");
+    el.className = "hikers running straggler";
+    el.setAttribute("aria-hidden", "true");
+    el.innerHTML = `<div class="hikers-inner"><svg viewBox="0 0 196 140" focusable="false">${hikerMarkup(crew[STRAGGLER], STRAGGLER)}</svg></div>`;
+    el.style.transform = `translateX(${sx}px)`;
+    document.body.appendChild(el);
+
+    const bw = bear.getBoundingClientRect().width;
+    let bx = xOf(bear);
+    stop(bearAnim);
+    bear.style.transform = `translateX(${bx}px)`;
+    bear.classList.add("charging");
+    bearState = "charging";
+
+    let last = performance.now();
+    const step = (now) => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      sx += 55 * dt; bx += 300 * dt;
+      el.style.transform = `translateX(${sx}px)`;
+      bear.style.transform = `translateX(${bx}px)`;
+      if (bx + bw * 0.93 >= sx + w * 0.2) return chomp(el, bx, bw);
+      if (sx > innerWidth) { // got away after all
+        el.remove(); straggling = false;
+        bear.classList.remove("charging"); bearState = "leaving"; bearWalkFrom(bx, 110);
+        return;
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  function chomp(el, bx, bw) {
+    el.remove();
+    bear.classList.remove("charging");
+    bear.classList.add("chomping");
+    bearState = "chomping";
+    const bh = bear.getBoundingClientRect().height;
+    const mouthX = bx + bw * 0.9;
+
+    const burst = document.createElement("div");
+    burst.className = "chomp-burst";
+    burst.setAttribute("aria-hidden", "true");
+    burst.innerHTML = `<span class="chomp-word">CHOMP!</span><span class="chomp-note">Headcount forecast revised (\u22121)</span>`;
+    burst.style.left = `${Math.min(innerWidth - 120, Math.max(120, mouthX))}px`;
+    burst.style.bottom = `${bh + 10}px`;
+    document.body.appendChild(burst);
+    burst.animate(
+      [{ opacity: 0, transform: "translateX(-50%) scale(.3)" }, { opacity: 1, transform: "translateX(-50%) scale(1.15)", offset: .15 },
+       { opacity: 1, transform: "translateX(-50%) scale(1)", offset: .3 }, { opacity: 1, transform: "translateX(-50%) scale(1)", offset: .8 },
+       { opacity: 0, transform: "translateX(-50%) scale(1) translateY(-14px)" }],
+      { duration: 2400, easing: "ease-out" }
+    ).onfinish = () => burst.remove();
+
+    const hat = document.createElement("div");
+    hat.className = "flying-hat";
+    hat.setAttribute("aria-hidden", "true");
+    hat.innerHTML = `<svg viewBox="12 8 32 20">${hatPath(crew[STRAGGLER].hat)}</svg>`;
+    hat.style.left = `${mouthX - 18}px`;
+    hat.style.bottom = `${bh * 0.6}px`;
+    document.body.appendChild(hat);
+    hat.animate(
+      [{ transform: "translate(0,0) rotate(0)" }, { transform: "translate(50px,-150px) rotate(320deg)", offset: .45 },
+       { transform: `translate(110px,${bh * 0.6 - 10}px) rotate(700deg)`, opacity: 1, offset: .9 },
+       { transform: `translate(115px,${bh * 0.6 - 10}px) rotate(720deg)`, opacity: 0 }],
+      { duration: 1800, easing: "cubic-bezier(.3,.6,.6,1)" }
+    ).onfinish = () => hat.remove();
+
+    setTimeout(() => {
+      bear.classList.remove("chomping");
+      bearState = "leaving";
+      straggling = false;
+      bearWalkFrom(bx, 110);
+    }, 1300);
   }
 
   addEventListener("keydown", (e) => {
     if (ignore(e)) return;
     const k = e.key.toLowerCase();
-    if (k === "h") hikersGo();
-    else if (k === "b") { bearGo(); hikersFlee(); }
+    if (k === "h") {
+      if (hikerState === "off") hikersGo();
+      else if (hikerState === "startled") straggleQueued = true;
+      else if (hikerState === "running") straggle();
+    } else if (k === "b") { bearGo(); hikersFlee(); }
   });
 })();
