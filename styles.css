@@ -154,7 +154,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 4rem); }
 
 /* Timeline: elevation profile */
 .profile { margin: 0 0 .5rem; height: clamp(120px, 20vw, 220px); }
-.profile svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.profile > svg:not(.perch) { width: 100%; height: 100%; display: block; overflow: visible; }
 .profile-fill { fill: url(#slope); }
 .profile-line { fill: none; stroke: var(--slate); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .profile-marks circle { fill: var(--snow); stroke: var(--slate); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
@@ -182,33 +182,47 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 4rem); }
 .site-foot { background: var(--slate); color: #c9d4d4; padding: 2.5rem clamp(1.25rem, 5vw, 4rem); font-size: .95rem; }
 .site-foot p { max-width: 72rem; margin: 0 auto; }
 
-/* ---------- Squirrels and mushrooms ---------- */
+/* ---------- Squirrels and mushrooms perched on edges ---------- */
 .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
-.band, .hut, .profile, .site-foot, .score-wrap { position: relative; }
-.critter { position: absolute; width: 52px; height: 52px; overflow: visible; }
-.critter.wide { width: 72px; height: 48px; }
-.critter.flip { scale: -1 1; }
-.band > .critter.corner { top: .4rem; right: 0; }
-.hut-pal { right: 0; bottom: -6px; width: 40px; height: 40px; }
-.hut-pal.wide { width: 60px; height: 40px; }
-.peek { top: -46px; right: 1.5rem; }
-.profile .critter.summit-sq { top: -40px; right: -22px; width: 48px; height: 48px; }
-.foot-l { top: -44px; left: clamp(1rem, 6vw, 5rem); }
-.foot-r { top: -50px; right: clamp(1rem, 8vw, 7rem); }
-.score-wrap { margin-top: 1.25rem; }
+.band, .hut, .profile, .site-foot, .score-wrap, .decisions li, .agenda li, .milestones li { position: relative; }
+.perch {
+  position: absolute; bottom: 100%; left: var(--x, 50%);
+  width: var(--s, 24px); height: var(--s, 24px); margin-left: calc(var(--s, 24px) / -2);
+  rotate: var(--r, 0deg); transform-origin: 50% 100%; overflow: visible;
+}
+.perch.wide { width: calc(var(--s) * 1.5); margin-left: calc(var(--s) * -.75); }
+.perch.flip { scale: -1 1; }
+.hut > .perch { bottom: calc(100% + 2px); }
+.decisions li > .perch { bottom: calc(100% - 2px); }
+.profile > .perch.summit { bottom: auto; top: calc(5.8% - var(--s) - 5px); }
 @media (prefers-reduced-motion: no-preference) {
-  .critter:hover { animation: hop .45s ease-out; }
-  @keyframes hop { 40% { translate: 0 -8px; } 100% { translate: 0 0; } }
+  .perch:hover { animation: hop .45s ease-out; }
+  @keyframes hop { 40% { translate: 0 -6px; } 100% { translate: 0 0; } }
 }
-@media (max-width: 600px) {
-  .band > .critter.corner { top: 0; width: 40px; height: 40px; }
-  .band > .critter.corner.wide { width: 54px; height: 36px; }
+@media (max-width: 960px) { .milestones li > .perch { display: none; } }
+@media print { .perch { display: none; } }
+
+/* ---------- Ambient soundscape toggle ---------- */
+.sound-toggle {
+  position: fixed; z-index: 20;
+  right: calc(1rem + env(safe-area-inset-right, 0px)); bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  display: inline-flex; align-items: center; gap: .5rem;
+  font: inherit; font-size: .9rem; font-weight: 600;
+  padding: .6rem 1rem .6rem .8rem; min-height: 44px;
+  color: var(--snow); background: var(--slate);
+  border: 0; border-radius: 999px; cursor: pointer;
+  box-shadow: 0 6px 18px rgba(31, 43, 46, .25);
 }
-@media print { .critter { display: none; } }
+.sound-toggle:hover { background: #33454a; }
+.sound-toggle svg { width: 20px; height: 20px; }
+.sound-toggle .waves { display: none; }
+.sound-toggle[aria-pressed="true"] .waves { display: inline; }
+.sound-toggle[aria-pressed="true"] .mute { display: none; }
+@media (max-width: 600px) { .sound-toggle { font-size: .8rem; } }
 
 /* Print: a handout for the meeting */
 @media print {
-  .toc, .scene, .sun, .score-actions button { display: none; }
+  .toc, .scene, .sun, .score-actions button, .sound-toggle { display: none; }
   .hero { background: none; min-height: 0; padding: 0 0 1rem; }
   .hero-inner { box-shadow: none; padding: 0; max-width: none; }
   .lede { color: var(--slate); }
